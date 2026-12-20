@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Clean-Room-Prototyp für vereinfachte Standsicherheitsberechnungen an Nagelwänden">
+  <title>Nagelwand – Clean-Room-Prototyp</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div>
+      <p class="eyebrow">Clean-Room-Projekt</p>
+      <h1>Nagelwand</h1>
+      <p>Eigenständige Alternative für erste Standsicherheitsbetrachtungen an Nagelwänden.</p>
+    </div>
+    <span class="badge">Prototyp · nicht zertifiziert</span>
+  </header>
+
+  <main>
+    <section class="notice" role="note">
+      <strong>Nicht für den verbindlichen Baunachweis verwenden.</strong>
+      Das vereinfachte Modell ersetzt keine geotechnische Planung, Normnachweise oder ingenieurtechnische Prüfung. Nagelzugkräfte sind Eingabewerte; ihre Tragfähigkeit wird nicht nachgewiesen.
+    </section>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Eingaben</h2>
+        <form id="input-form">
+          <fieldset>
+            <legend>Projekt und Geometrie</legend>
+            <label class="wide">Projektname
+              <input id="project-name" type="text" maxlength="120" autocomplete="off">
+            </label>
+            <div class="field-grid">
+              <label>Wandhöhe H [m]
+                <input id="height" type="number" min="0.1" step="0.1" required>
+              </label>
+              <label>Wandwinkel β [°]
+                <input id="wall-angle" type="number" min="30" max="90" step="0.1" required>
+              </label>
+              <label>Lamellenanzahl
+                <input id="slice-count" type="number" min="10" max="200" step="1" required>
+              </label>
+            </div>
+            <p class="hint">Der Wandfuß liegt bei (0, 0); x zeigt in den Boden, y nach oben. β wird gegen die Horizontale gemessen.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Homogener Boden</legend>
+            <div class="field-grid">
+              <label>Wichte γ [kN/m³]
+                <input id="unit-weight" type="number" min="0.1" step="0.1" required>
+              </label>
+              <label>Kohäsion c′ [kN/m²]
+                <input id="cohesion" type="number" min="0" step="0.1" required>
+              </label>
+              <label>Reibungswinkel φ′ [°]
+                <input id="friction-angle" type="number" min="0" max="60" step="0.1" required>
+              </label>
+              <label>Grundwasserstand [m]
+                <input id="water-level" type="number" step="0.1">
+              </label>
+            </div>
+            <p class="hint">Grundwasserstand relativ zum Wandfuß; leer bedeutet ein trockener Gleitkörper, negative Werte legen die Wasserlinie unter den Wandfuß.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Kreisförmige Gleitfläche</legend>
+            <div class="field-grid two-columns">
+              <label>Mittelpunkt x [m]
+                <input id="center-x" type="number" step="0.1" required>
+              </label>
+              <label>Mittelpunkt y [m]
+                <input id="center-y" type="number" step="0.1" required>
+              </label>
+            </div>
+            <p class="hint">Der Radius ergibt sich aus dem Abstand des Mittelpunkts zum Wandfuß. Der Austrittspunkt wird an der horizontalen Geländeoberkante bestimmt.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Nägel</legend>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>x [m]</th>
+                    <th>y [m]</th>
+                    <th>Länge [m]</th>
+                    <th>Winkel [°]</th>
+                    <th>Zugkraft [kN/m]</th>
+                    <th><span class="visually-hidden">Aktion</span></th>
+                  </tr>
+                </thead>
+                <tbody id="nail-rows"></tbody>
+              </table>
+            </div>
+            <button id="add-nail" class="secondary small" type="button">Nagel hinzufügen</button>
+            <p class="hint">Der Winkel wird gegen die Horizontale gemessen; die Kraft wirkt vom Nagelkopf zum Ende. Nur Schnitte mit der Gleitfläche erzeugen ein vorzeichenbehaftetes Moment.</p>
+          </fieldset>
+
+          <div class="actions">
+            <button type="submit">Berechnen</button>
+            <button id="load-example" class="secondary" type="button">Beispiel laden</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel results-panel">
+        <h2>Ergebnis</h2>
+        <div id="error" class="error" role="alert" hidden></div>
+        <div id="results-content">
+          <p id="result-project" class="result-project"></p>
+          <div class="fos-block">
+            <span>Rechnerischer Sicherheitsbeiwert η</span>
+            <strong id="result-fos">–</strong>
+          </div>
+          <dl class="result-grid">
+            <div><dt>Kreisradius</dt><dd id="result-radius">–</dd></div>
+            <div><dt>Austritt x</dt><dd id="result-exit">–</dd></div>
+            <div><dt>Gleitkörperfläche</dt><dd id="result-area">–</dd></div>
+            <div><dt>Gleitkörpergewicht</dt><dd id="result-weight">–</dd></div>
+            <div><dt>Treibendes Moment</dt><dd id="result-driving">–</dd></div>
+            <div><dt>Bodenwiderstand</dt><dd id="result-soil">–</dd></div>
+            <div><dt>Nagelmoment, vorzeichenbehaftet</dt><dd id="result-nails">–</dd></div>
+            <div><dt>Ausgewertete Lamellen</dt><dd id="result-slices">–</dd></div>
+          </dl>
+          <h3>Hinweise</h3>
+          <ul id="warnings" class="warnings"></ul>
+          <div class="actions">
+            <button id="export-report" class="secondary" type="button">JSON-Bericht exportieren</button>
+            <button id="print-report" class="secondary" type="button">Drucken</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="section-heading">
+        <h2>Querschnitt</h2>
+        <span>Schematische Darstellung, nicht maßstabsgetreu beschriftet</span>
+      </div>
+      <svg id="diagram" viewBox="0 0 900 520" role="img" aria-label="Schematischer Wandquerschnitt mit Gleitkreis und Nägeln"></svg>
+      <div class="legend" aria-label="Legende">
+        <span><i class="legend-wall"></i>Wand und Gelände</span>
+        <span><i class="legend-mass"></i>Gleitkörper</span>
+        <span><i class="legend-slip"></i>Gleitfläche</span>
+        <span><i class="legend-nail"></i>Nagel</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Rechenmodell und Grenzen</h2>
+      <div class="two-columns">
+        <div>
+          <h3>Implementiert</h3>
+          <ul>
+            <li>Gerade Wand, horizontale Geländeoberkante und ein homogenes Bodenmaterial</li>
+            <li>Benutzerdefinierter Gleitkreis durch den Wandfuß</li>
+            <li>Vereinfachtes Lamellenverfahren mit Momenten um den Kreismittelpunkt</li>
+            <li>Effektive Kohäsion, Reibung und vereinfachter hydrostatischer Porenwasserdruck</li>
+            <li>Nagelzugkräfte als zusätzliche Widerstandsmomente an der Gleitfläche</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Nicht implementiert</h3>
+          <ul>
+            <li>Polygonale Gleitflächen, automatische Suche nach dem kritischsten Kreis und geschichteter Boden</li>
+            <li>Erddruckbemessung, Verkleidungsbemessung sowie Nachweise nach EC 2 oder EC 7</li>
+            <li>Nagelaußentragfähigkeit, Stahlbemessung, Kriechen, Setzungen und Erdbeben</li>
+            <li>Validierung gegen Geosoft oder andere kommerzielle Programme</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Eigenständige Clean-Room-Implementierung ohne Übernahme von Geosoft-Quellcode.</footer>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
